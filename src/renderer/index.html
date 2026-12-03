@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src *">
-<title>Telinha</title>
+<title>DaTela</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%236d5efc%27/%3E%3Cpath d=%27M40 30v40l32-20z%27 fill=%27white%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="titlebar">
-  <div class="tb-brand"><span class="logo"></span>Telinha</div>
+  <div class="tb-brand"><span class="logo"></span>DaTela</div>
   <div id="net" data-state="connecting" title="Conexão com os relays de descoberta"><i></i><span>Conectando…</span></div>
 </div>
 
 <div id="updateBar" class="hidden">
-  <span>✨ Uma nova versão da Telinha foi baixada.</span>
+  <span>✨ Uma nova versão do DaTela foi baixada.</span>
   <button id="updateBtn" class="btn small primary">Reiniciar e atualizar</button>
 </div>
 
@@ -97,7 +97,7 @@
               <input id="homeAddPin" class="pin-input" inputmode="numeric" maxlength="4" placeholder="0000">
               <button class="btn primary">Adicionar</button>
             </form>
-            <p>Digite o PIN de 4 números que aparece na Telinha do seu amigo. Ele aparece na lista à esquerda com o status (online, ao vivo…).</p>
+            <p>Digite o PIN de 4 números que aparece no DaTela do seu amigo. Ele aparece na lista à esquerda com o status (online, ao vivo…).</p>
           </div>
         </div>
       </div>
@@ -153,7 +153,7 @@
     </div>
     <div id="sourceGrid" class="source-grid"></div>
   </div>
-  <div id="webPickerNote" class="note hidden">Ao clicar em <b>Ao vivo</b>, o navegador abre a janela dele já na aba <b>Tela inteira</b> com o som marcado: é só clicar na tela e em <b>Compartilhar</b>. Quer o seletor com miniaturas das janelas, igual ao Discord? Ele existe no programa da Telinha (exe).</div>
+  <div id="webPickerNote" class="note hidden">Ao clicar em <b>Ao vivo</b>, o navegador abre a janela dele já na aba <b>Tela inteira</b> com o som marcado: é só clicar na tela e em <b>Compartilhar</b>. Quer o seletor com miniaturas das janelas, igual ao Discord? Ele existe no programa do DaTela (exe).</div>
   <div class="golive-settings">
     <div>
       <div class="field-label">Resolução</div>
@@ -263,8 +263,8 @@
 
     <section data-pane="win" class="hidden">
       <h2>Windows</h2>
-      <label class="check"><input id="setAutostart" type="checkbox"> Abrir a Telinha quando o Windows iniciar (minimizada na bandeja)</label>
-      <label class="check"><input id="setTray" type="checkbox"> Ao fechar a janela, manter a Telinha rodando na bandeja</label>
+      <label class="check"><input id="setAutostart" type="checkbox"> Abrir o DaTela quando o Windows iniciar (minimizado na bandeja)</label>
+      <label class="check"><input id="setTray" type="checkbox"> Ao fechar a janela, manter o DaTela rodando na bandeja</label>
       <p class="note">Rodando na bandeja você continua recebendo os avisos de “ao vivo”, igual ao Discord.</p>
     </section>
 
@@ -297,7 +297,7 @@
 
     <section data-pane="about" class="hidden">
       <h2>Sobre</h2>
-      <p><b>Telinha</b> <span id="appVersion"></span> — compartilhamento de tela entre amigos.</p>
+      <p><b>DaTela</b> <span id="appVersion"></span> — compartilhamento de tela entre amigos.</p>
       <p class="note">Sem servidor e sem conta: a descoberta usa relays públicos gratuitos e a imagem vai direto entre os PCs, criptografada (WebRTC). Quem transmite envia uma cópia pra cada pessoa assistindo, então o upload da sua internet é o limite.</p>
       <p class="note">Dicas: duplo clique numa tela pra tela cheia · clique com o botão direito num amigo pra mais opções · ⧉ abre a transmissão numa janela que pode ficar sempre no topo.</p>
     </section>

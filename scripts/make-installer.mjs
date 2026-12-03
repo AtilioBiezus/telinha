@@ -11,7 +11,7 @@ const dir = readdirSync(cache).map(d => path.join(cache, d)).find(d => existsSyn
 if (!dir) throw new Error('makensis não encontrado — rode `npx electron-builder --win --dir` antes, que ele baixa o NSIS.')
 const makensis = path.join(dir, 'linux', 'makensis')
 chmodSync(makensis, 0o755)
-const out = path.resolve(`release/Telinha-Setup-${version}.exe`)
+const out = path.resolve(`release/DaTela-Setup-${version}.exe`)
 execFileSync(makensis, [
   '-V2', `-DVERSION=${version}`, `-DSRC=${path.resolve('release/win-unpacked')}`, `-DOUT=${out}`,
   `-DICON=${path.resolve('build/icon.ico')}`, `-DPRIVACY=${path.resolve('build/privacidade.txt')}`, path.resolve('scripts/installer.nsi')

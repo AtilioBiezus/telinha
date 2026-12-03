@@ -1,4 +1,7 @@
-# Telinha — contexto do projeto
+# DaTela (ex-Telinha) — contexto do projeto
+
+> **Nome:** o app passou a se chamar **DaTela** em 03/12/2026, porque "Telinha" não estava disponível na Microsoft Store. Mudou só o texto que aparece para quem usa. Os identificadores internos continuam com "telinha" **de propósito** e não devem mudar: `APP_ID`, sala/senha `telinha-pin-`, chaves `telinha:` do localStorage, `com.telinha.app`, pasta de dados `%APPDATA%\Telinha` (fixada em `main.js`), repositório e URL do Pages. Na interface, o nome é tratado no masculino ("o DaTela").
+> **Store (Partner Center, conta "biezus games"):** `identityName` `biezusgames.DaTela`, publisher `CN=32918BA2-3418-414B-AED6-3900BE768743`, já preenchidos em `package.json` → `build.appx`. O `release.yml` sempre gera o `.appx`.
 
 App de compartilhamento de tela entre amigos, no estilo Go Live do Discord. Uso interno, custo zero. Nasceu porque o Discord suspendeu o compartilhamento de tela e o vídeo no Brasil (ordem da ANPD, ago/2026). Responda sempre em **português**.
 
@@ -90,6 +93,6 @@ site/           privacidade.html (pro GitHub Pages / Store)
 
 ## Próximos passos possíveis
 
-1. Se quiserem o .exe com SAC ligado: Microsoft Store (ver acima). Dá para publicar como "oculto" (só quem tem o link acha).
+1. Microsoft Store: identidade já preenchida. Falta enviar o .appx numa submissão (visibilidade "disponível, mas não detectável"), com a listagem pt-BR, as capturas e as notas de certificação.
 2. Se a tela preta voltar: pedir o 📊 da tela e o "Copiar diagnóstico" (Configurações → Rede).
 3. O usuário não quer, por ora: chat, reações, PWA.

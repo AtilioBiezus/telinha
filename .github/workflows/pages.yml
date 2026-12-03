@@ -1,5 +1,5 @@
 # Publica no GitHub Pages (grátis):
-#   https://<usuario>.github.io/telinha/                 → a Telinha versão navegador
+#   https://<usuario>.github.io/telinha/                 → o DaTela versão navegador
 #   https://<usuario>.github.io/telinha/privacidade.html → política de privacidade (a Store exige)
 # Pra ligar: Settings → Pages → Source: "GitHub Actions".
 name: Site (GitHub Pages)

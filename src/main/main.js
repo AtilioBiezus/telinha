@@ -1,4 +1,4 @@
-// Telinha — processo principal do Electron
+// DaTela — processo principal do Electron
 // Cuida da janela, bandeja, seletor de tela, atalhos globais, notificações e atualizações.
 'use strict'
 
@@ -12,6 +12,9 @@ const fs = require('node:fs')
 // Perfil separado (útil para rodar duas cópias no mesmo PC para teste: TELINHA_PROFILE=b)
 if (process.env.TELINHA_PROFILE) {
   app.setPath('userData', path.join(app.getPath('appData'), 'Telinha-' + process.env.TELINHA_PROFILE))
+} else {
+  // O app se chamava Telinha: manter a mesma pasta de dados (PIN, amigos, configurações) depois da troca para DaTela
+  app.setPath('userData', path.join(app.getPath('appData'), 'Telinha'))
 }
 
 // Não deixar o Windows/Chromium "economizar" a captura quando o jogo cobre a janela ou ela está minimizada
@@ -58,7 +61,7 @@ function createWindow () {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    title: 'Telinha',
+    title: 'DaTela',
     icon: img('icon.png'),
     backgroundColor: '#1e1f22',
     titleBarStyle: 'hidden',
@@ -84,7 +87,7 @@ function createWindow () {
     if (!trayHintShown && Notification.isSupported()) {
       trayHintShown = true
       new Notification({
-        title: 'A Telinha continua aberta',
+        title: 'O DaTela continua aberto',
         body: 'Ela fica na bandeja (perto do relógio) pra avisar quando alguém entrar ao vivo.',
         icon: img('icon.png'), silent: true
       }).show()
@@ -99,7 +102,7 @@ function createWindow () {
         action: 'allow',
         overrideBrowserWindowOptions: {
           width: 720, height: 430, minWidth: 320, minHeight: 200,
-          title: 'Telinha', icon: img('icon.png'), backgroundColor: '#000000',
+          title: 'DaTela', icon: img('icon.png'), backgroundColor: '#000000',
           autoHideMenuBar: true,
           webPreferences: { backgroundThrottling: false, contextIsolation: true, sandbox: true }
         }
@@ -135,21 +138,21 @@ function createWindow () {
 // ---------- bandeja ----------
 function buildTrayMenu () {
   return Menu.buildFromTemplate([
-    { label: 'Abrir Telinha', click: showWindow },
+    { label: 'Abrir DaTela', click: showWindow },
     { type: 'separator' },
     liveState.live
       ? { label: 'Parar transmissão', click: () => win?.webContents.send('tray-action', 'stop') }
       : { label: 'Transmitir tela…', click: () => { showWindow(); win?.webContents.send('tray-action', 'golive') } },
     { label: 'Silenciar todas as telas', click: () => win?.webContents.send('tray-action', 'muteAll') },
     { type: 'separator' },
-    { label: 'Sair da Telinha', click: () => { quitting = true; app.quit() } }
+    { label: 'Sair do DaTela', click: () => { quitting = true; app.quit() } }
   ])
 }
 
 function updateTray () {
   if (!tray) return
   tray.setImage(img(liveState.live ? 'tray-live.png' : 'tray.png'))
-  tray.setToolTip(liveState.live ? `Telinha — AO VIVO: ${liveState.title}` : 'Telinha')
+  tray.setToolTip(liveState.live ? `DaTela — AO VIVO: ${liveState.title}` : 'DaTela')
   tray.setContextMenu(buildTrayMenu())
   if (win && process.platform === 'win32') {
     win.setOverlayIcon(liveState.live ? img('overlay-live.png') : null, liveState.live ? 'Ao vivo' : '')
@@ -170,7 +173,7 @@ ipcMain.handle('get-sources', async () => {
   })
   const displays = screen.getAllDisplays()
   return sources
-    .filter(s => s.name && !/^Telinha$/.test(s.name))
+    .filter(s => s.name && !/^DaTela$/.test(s.name))
     .map(s => {
       const isScreen = s.id.startsWith('screen:')
       let name = s.name
@@ -198,7 +201,7 @@ ipcMain.on('flash', () => { if (win && !win.isFocused()) win.flashFrame(true) })
 
 ipcMain.on('notify', (_e, n) => {
   if (!Notification.isSupported()) return
-  const notif = new Notification({ title: String(n.title || 'Telinha'), body: String(n.body || ''), icon: img('icon.png'), silent: true })
+  const notif = new Notification({ title: String(n.title || 'DaTela'), body: String(n.body || ''), icon: img('icon.png'), silent: true })
   notif.on('click', () => { showWindow(); win?.webContents.send('notification-click', n.tag || null) })
   notif.show()
 })

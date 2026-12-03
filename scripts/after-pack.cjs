@@ -1,4 +1,4 @@
-// Depois de empacotar: coloca o ícone e as informações da Telinha no .exe.
+// Depois de empacotar: coloca o ícone e as informações do DaTela no .exe.
 // (Faz o mesmo que o "rcedit", mas em JavaScript puro — assim dá pra gerar o instalador até fora do Windows.)
 const fs = require('node:fs')
 const path = require('node:path')
@@ -24,8 +24,8 @@ exports.default = async function afterPack (context) {
   const langs = vi.getAllLanguagesForStringValues()
   const lang = langs[0] || { lang: 1033, codepage: 1200 }
   vi.setStringValues(lang, {
-    FileDescription: 'Telinha', ProductName: 'Telinha', CompanyName: 'Telinha',
-    InternalName: 'Telinha', OriginalFilename: 'Telinha.exe', LegalCopyright: 'Telinha',
+    FileDescription: 'DaTela', ProductName: 'DaTela', CompanyName: 'DaTela',
+    InternalName: 'DaTela', OriginalFilename: 'DaTela.exe', LegalCopyright: 'DaTela',
     FileVersion: version, ProductVersion: version
   })
   vi.outputToResourceEntries(res.entries)

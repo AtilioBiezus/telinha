@@ -1,4 +1,4 @@
-/* Telinha — interface e lógica de rede.
+/* DaTela — interface e lógica de rede.
  *
  * Como funciona:
  *  - Cada pessoa tem um PIN de 4 números e mantém uma "sala" aberta com esse PIN (ela é o anfitrião).
@@ -155,7 +155,7 @@ function renderRelayList (list = relayStatus()) {
   for (const r of list) ul.append(h('li', {}, h('i', { class: r.open ? 'ok' : 'bad' }), r.url.replace(/^wss?:\/\//, '')))
 }
 function diagnostics () {
-  const lines = [`Telinha ${navigator.userAgent.includes('Electron') ? 'desktop' : 'web'} · ${new Date().toLocaleString()}`, `Meu PIN: ${me.pin}`]
+  const lines = [`DaTela ${navigator.userAgent.includes('Electron') ? 'desktop' : 'web'} · ${new Date().toLocaleString()}`, `Meu PIN: ${me.pin}`]
   try { for (const r of relayStatus()) lines.push(`relay ${r.open ? 'OK ' : 'FALHOU'} ${r.url}`) } catch {}
   lines.push(`Minha sala: ${host.room ? Object.keys(host.room.getPeers()).length : 0} conectado(s) · ao vivo: ${!!host.stream}`)
   for (const c of conns.values()) lines.push(`PIN ${c.pin}: ${c.online ? 'online' : 'não encontrado'} · peers ${Object.keys(c.room.getPeers()).length} · ao vivo ${!!c.info?.live} · assistindo ${c.watching} · vídeo ${!!c.stream}`)
@@ -552,7 +552,7 @@ function kick (peerId) {
   stopSendingTo(peerId)
   g.watching = false
   broadcastState(); renderLiveBar()
-  toast(`${g.name} não recebe mais a sua tela (até você reiniciar a Telinha).`)
+  toast(`${g.name} não recebe mais a sua tela (até você reiniciar o DaTela).`)
 }
 
 function changePin () {
@@ -699,7 +699,7 @@ function watch (pin) {
     createTile(c)
     if (!c.online) {
       setTileMsg(c, `Procurando o PIN ${pin}…`)
-      c.waitTimer = setTimeout(() => { if (!c.online) setTileMsg(c, `Ninguém online com o PIN ${pin} agora. Fico esperando aqui — a tela aparece quando a pessoa abrir a Telinha.`) }, 15000)
+      c.waitTimer = setTimeout(() => { if (!c.online) setTileMsg(c, `Ninguém online com o PIN ${pin} agora. Fico esperando aqui — a tela aparece quando a pessoa abrir o DaTela.`) }, 15000)
     } else if (!c.info?.live) setTileMsg(c, `${displayName(c)} está online, mas não está transmitindo agora. A tela aparece sozinha quando começar.`)
     else setTileMsg(c, `Conectando na tela de ${displayName(c)}…`)
     sendHello(c)
@@ -847,7 +847,7 @@ function popout (c) {
   const w = window.open('', name, 'width=720,height=430')
   if (!w) return
   const doc = w.document
-  doc.title = `${displayName(c)} — Telinha`
+  doc.title = `${displayName(c)} — DaTela`
   doc.body.style.cssText = 'margin:0;background:#000;overflow:hidden;font:13px system-ui,Segoe UI,sans-serif'
   const video = doc.createElement('video')
   video.autoplay = true; video.muted = true; video.playsInline = true
@@ -1164,7 +1164,7 @@ function addFriend (pin, name, color) {
   friends.push({ pin, nick: '', name: name ? cleanName(name) : '', color: color ? cleanColor(color) : '' })
   saveFriends()
   connect(pin)
-  toast(`PIN ${pin} adicionado. Aparece como online assim que a pessoa estiver com a Telinha aberta.`)
+  toast(`PIN ${pin} adicionado. Aparece como online assim que a pessoa estiver com o DaTela aberto.`)
   renderAll()
   return true
 }
@@ -1385,14 +1385,14 @@ function bindUI () {
   chk('#setNotifLive', 'notifLive'); chk('#setNotifViewer', 'notifViewer'); chk('#setNotifAdded', 'notifAdded')
   chk('#setSounds', 'sounds', () => sounds.setEnabled(S.sounds))
   chk('#setTray', 'tray', () => D?.setPrefs({ minimizeToTray: S.tray }))
-  chk('#setAutostart', 'autostart', async () => { if (D) { const ok = await D.setAutostart(S.autostart); if (S.autostart && !ok) toast('Isso só funciona na versão instalada da Telinha.', { kind: 'warn' }) } })
+  chk('#setAutostart', 'autostart', async () => { if (D) { const ok = await D.setAutostart(S.autostart); if (S.autostart && !ok) toast('Isso só funciona na versão instalada do DaTela.', { kind: 'warn' }) } })
   $('#setCodec').onchange = () => { S.codec = $('#setCodec').value; saveSettings(); if (host.stream) toast('O codec novo vale a partir da próxima vez que alguém começar a assistir.') }
   $('#setRecvMax').onchange = () => { S.recvMax = $('#setRecvMax').value; saveSettings(); updateRecvAll() }
   $('#testSound').onclick = () => { sounds.play('live'); setTimeout(() => sounds.play('join'), 700); setTimeout(() => sounds.play('leave'), 1300) }
   bindKeyInput('#keyStream', 'keyStream'); bindKeyInput('#keyMute', 'keyMute')
   $('#setOffline').onchange = () => {
     S.offline = $('#setOffline').checked; saveSettings()
-    if (S.offline) { stopShare(); for (const c of [...conns.values()]) disconnect(c); closeHostRoom(); toast('Modo offline: a Telinha não conecta em ninguém.') } else { netStartedAt = Date.now(); reconnectAll() }
+    if (S.offline) { stopShare(); for (const c of [...conns.values()]) disconnect(c); closeHostRoom(); toast('Modo offline: o DaTela não conecta em ninguém.') } else { netStartedAt = Date.now(); reconnectAll() }
     setNet(); renderAll()
   }
   $('#copyDiag').onclick = () => copyText(diagnostics(), 'Diagnóstico copiado — cole na conversa pra analisar')
@@ -1427,7 +1427,7 @@ function bindUI () {
       if (name === 'mute') { setMuteAll(!S.muteAll); toast(S.muteAll ? '🔇 Telas silenciadas' : '🔊 Som das telas ativado') }
     })
     D.onNotificationClick(tag => { if (isPin(tag)) watch(tag) })
-    D.onUpdateReady(v => { $('#updateBar').classList.remove('hidden'); $('#updateBar span').textContent = `✨ A versão ${v} da Telinha foi baixada.` })
+    D.onUpdateReady(v => { $('#updateBar').classList.remove('hidden'); $('#updateBar span').textContent = `✨ A versão ${v} do DaTela foi baixada.` })
     $('#updateBtn').onclick = () => D.installUpdate()
     D.appInfo().then(i => { $('#appVersion').textContent = 'v' + i.version; if (i.store) $('#setAutostart').closest('label').classList.add('hidden') })
     D.setPrefs({ minimizeToTray: S.tray })
@@ -1443,7 +1443,7 @@ function bindUI () {
         if (!$('#setWebNotif').checked) return
         const r = await Notification.requestPermission().catch(() => 'denied')
         $('#setWebNotif').checked = r === 'granted'
-        if (r !== 'granted') toast('O navegador não liberou as notificações. Os avisos continuam aparecendo dentro da Telinha.', { kind: 'warn' })
+        if (r !== 'granted') toast('O navegador não liberou as notificações. Os avisos continuam aparecendo dentro do DaTela.', { kind: 'warn' })
       }
     }
   }

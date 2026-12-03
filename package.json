@@ -1,6 +1,6 @@
 {
   "name": "telinha",
-  "productName": "Telinha",
+  "productName": "DaTela",
   "version": "1.0.0",
   "description": "Compartilhamento de tela entre amigos, estilo Go Live do Discord",
   "main": "src/main/main.js",
@@ -32,8 +32,8 @@
   },
   "build": {
     "appId": "com.telinha.app",
-    "productName": "Telinha",
-    "copyright": "Telinha",
+    "productName": "DaTela",
+    "copyright": "DaTela",
     "files": [
       "src/main/**",
       "src/renderer-dist/**",
@@ -60,8 +60,8 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Telinha",
-      "artifactName": "Telinha-Setup-${version}.${ext}",
+      "shortcutName": "DaTela",
+      "artifactName": "DaTela-Setup-${version}.${ext}",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "deleteAppDataOnUninstall": false,
@@ -79,11 +79,11 @@
       }
     ],
     "appx": {
-      "applicationId": "Telinha",
-      "identityName": "SEU_IDENTITY_NAME",
-      "publisher": "CN=SEU_PUBLISHER",
-      "publisherDisplayName": "Atilio Biezus",
-      "displayName": "Telinha",
+      "applicationId": "DaTela",
+      "identityName": "biezusgames.DaTela",
+      "publisher": "CN=32918BA2-3418-414B-AED6-3900BE768743",
+      "publisherDisplayName": "biezus games",
+      "displayName": "DaTela",
       "backgroundColor": "#1e1f22",
       "languages": [
         "pt-BR"
