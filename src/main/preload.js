@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('desktop', {
   isDesktop: true,
   getSources: () => ipcRenderer.invoke('get-sources'),
   selectSource: sel => ipcRenderer.invoke('select-source', sel),
+  stopAppAudio: () => ipcRenderer.send('stop-app-audio'),
+  onAppAudio: on('app-audio'),
   setLive: s => ipcRenderer.send('set-live', s),
   setPrefs: p => ipcRenderer.send('set-prefs', p),
   showWindow: () => ipcRenderer.send('show-window'),

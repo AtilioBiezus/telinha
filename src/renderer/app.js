@@ -376,10 +376,14 @@ async function applyTuning (pc) {
     const want = isVideo ? lim.kbps * 1000 : 256000
     const e = p.encodings[0]
     if (e.maxBitrate === want && (!isVideo || (e.maxFramerate === lim.fps && (e.scaleResolutionDownBy || 1) === lim.scale && (!p.degradationPreference || p.degradationPreference === deg)))) continue
-    e.maxBitrate = want
-    if (isVideo) { e.maxFramerate = lim.fps; e.scaleResolutionDownBy = lim.scale; p.degradationPreference = deg }
-    try { await sender.setParameters(p) } catch {
-      try { delete p.degradationPreference; await sender.setParameters(p) } catch (err) { console.warn('setParameters', err) }
+    const fill = (q, withDeg) => {
+      q.encodings[0].maxBitrate = want
+      if (isVideo) { q.encodings[0].maxFramerate = lim.fps; q.encodings[0].scaleResolutionDownBy = lim.scale; if (withDeg) q.degradationPreference = deg; else delete q.degradationPreference }
+      return q
+    }
+    try { await sender.setParameters(fill(p, true)) } catch (first) {
+      // cada setParameters precisa de um getParameters novo, mesmo depois de uma tentativa que falhou
+      try { await sender.setParameters(fill(sender.getParameters(), false)) } catch (err) { console.warn('setParameters', first?.name, first?.message, '| sem degradationPreference:', err?.message) }
     }
   }
 }
@@ -410,13 +414,45 @@ function captureConstraints () {
   return { video, audio, systemAudio: S.audio ? 'include' : 'exclude', selfBrowserSurface: 'exclude', surfaceSwitching: 'include', monitorTypeSurfaces: 'include', preferCurrentTab: false }
 }
 
+// ---- som de um aplicativo só (desktop, Windows 11): o processo principal manda PCM e aqui vira trilha ----
+let appAudioOS = false
+let appAudioGen = 0 // cada captura nova invalida a limpeza da anterior (troca de janela ao vivo)
+const canAppAudio = () => appAudioOS && typeof MediaStreamTrackGenerator === 'function' && typeof AudioData === 'function'
+
+function attachAppAudio (stream) {
+  const myGen = ++appAudioGen
+  const gen = new MediaStreamTrackGenerator({ kind: 'audio' })
+  gen.contentHint = 'music'
+  const writer = gen.writable.getWriter()
+  let ts = 0
+  const off = D.onAppAudio(chunk => {
+    const bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk)
+    const frames = bytes.byteLength >> 2 // 16 bits × 2 canais
+    if (!frames) return
+    const now = performance.now() * 1000
+    if (ts < now - 200000) ts = now // depois de um trecho em silêncio (sem pacotes), realinha o relógio
+    try {
+      writer.write(new AudioData({ format: 's16', sampleRate: 48000, numberOfChannels: 2, numberOfFrames: frames, timestamp: ts, data: bytes })).catch(() => {})
+    } catch {}
+    ts += frames * 1e6 / 48000
+  })
+  stream.addTrack(gen)
+  stream._cleanup = () => { off(); if (myGen === appAudioGen) D.stopAppAudio(); writer.close().catch(() => {}) }
+}
+
 async function startShare (source) {
   if (S.offline) { toast('Você está no modo offline (Configurações → Rede). Desligue pra transmitir.', { kind: 'warn' }); return false }
   if (!navigator.mediaDevices?.getDisplayMedia) { toast('Este dispositivo não consegue transmitir a tela.', { kind: 'error' }); return false }
-  if (D && source) await D.selectSource({ id: source.id, name: source.name, audio: S.audio })
+  let appAudio = false
+  if (D && source) {
+    const r = await D.selectSource({ id: source.id, name: source.name, audio: S.audio, appAudio: canAppAudio() })
+    appAudio = !!r?.appAudio
+    if (r?.fallback) toast('Não deu pra pegar só o som deste aplicativo. Vai o som do PC inteiro.', { kind: 'warn' })
+  }
   let stream
   try {
     const opts = captureConstraints()
+    if (appAudio) opts.audio = false
     try {
       // Navegador: pede o som só da janela escolhida (windowAudio: 'window'). Hoje o Chrome ainda não aceita esse
       // valor e recusa com TypeError antes de abrir o seletor; aí cai no pedido normal (som do PC inteiro).
@@ -426,9 +462,11 @@ async function startShare (source) {
       stream = await navigator.mediaDevices.getDisplayMedia(opts)
     }
   } catch (e) {
+    if (appAudio) D.stopAppAudio()
     if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast('Não foi possível capturar a tela: ' + e.message, { kind: 'error' })
     return false
   }
+  if (appAudio) attachAppAudio(stream)
   const vt = stream.getVideoTracks()[0]
   if (vt) vt.contentHint = S.prio === 'motion' ? 'motion' : 'detail'
   const wasLive = !!host.stream
@@ -470,6 +508,7 @@ async function startShare (source) {
 function dropHostStream (s) {
   if (host.room && host.sentTo.size) { try { host.room.removeStream(s, { target: [...host.sentTo] }) } catch {} }
   host.sentTo.clear()
+  s._cleanup?.()
   s.getTracks().forEach(t => t.stop())
 }
 
@@ -1192,6 +1231,7 @@ function setSeg (seg, value) { $$(`#${seg} button`).forEach(b => b.classList.tog
 function renderGoLiveSettings () {
   setSeg('resSeg', S.res); setSeg('fpsSeg', S.fps); setSeg('prioSeg', S.prio)
   $('#audioCheck').checked = S.audio
+  $('#audioLabel').textContent = D && pickerTab === 'window' && canAppAudio() ? 'Transmitir só o som deste aplicativo' : 'Transmitir o som do PC'
   const watchers = [...host.guests.values()].filter(g => g.watching).length
   const per = currentKbps() / 1000
   $('#upEstimate').textContent = `Usa até ~${per.toFixed(1)} Mbps de upload por pessoa assistindo` + (watchers > 1 ? ` (${watchers} agora ≈ ${(per * watchers).toFixed(0)} Mbps)` : '')
@@ -1437,7 +1477,7 @@ function bindUI () {
     D.onNotificationClick(tag => { if (isPin(tag)) watch(tag) })
     D.onUpdateReady(v => { $('#updateBar').classList.remove('hidden'); $('#updateBar span').textContent = `✨ A versão ${v} do DaTela foi baixada.` })
     $('#updateBtn').onclick = () => D.installUpdate()
-    D.appInfo().then(i => { $('#appVersion').textContent = 'v' + i.version; if (i.store) $('#setAutostart').closest('label').classList.add('hidden') })
+    D.appInfo().then(i => { $('#appVersion').textContent = 'v' + i.version; appAudioOS = !!i.appAudio; if (i.store) $('#setAutostart').closest('label').classList.add('hidden') })
     D.setPrefs({ minimizeToTray: S.tray })
     applyShortcuts()
   } else {

@@ -40,6 +40,8 @@ site/           privacidade.html (pro GitHub Pages / Store)
   2. `node build.mjs --test`
   3. `cd web && python3 -m http.server 8081`
   4. `python3 test/web_e2e.py` · `python3 test/bench.py test.html` · `xvfb-run node test/electron_e2e.mjs`
+  - No Windows: `node test/app_audio_e2e.mjs` (som de um aplicativo só, ponta a ponta; toca um tom de 440 Hz) e `node test/screenshots.mjs` (capturas da Store em `store/screenshots/`). Depois, `node build.mjs` de novo para voltar o `web/index.html` de produção.
+  - O npm desta máquina bloqueia scripts de instalação: o binário do Electron vem de `node node_modules/electron/install.js`.
 
 ## Arquitetura de rede (importante)
 
@@ -84,8 +86,12 @@ site/           privacidade.html (pro GitHub Pages / Store)
   - PIN e amigos ficam salvos por caminho do arquivo. Se o HTML mudar de pasta, gera PIN novo.
   - Notificação do navegador desativada, porque o Chrome não guarda a permissão (causava pop-up em loop).
 - Sem servidor, quem transmite codifica uma vez por espectador. Bom para 2 a 4 amigos.
+- **Som da transmissão** (problema real: o amigo transmitia a janela do Rust e ia junto a call do Discord, dando eco):
+  - **Desktop (Windows build 20348+, ou seja, Windows 11):** ao transmitir uma *janela* com som, o `main.js` acha o PID dono da janela (`koffi` → `GetWindowThreadProcessId`) e captura só o som desse processo e dos filhos com o `loopback-capture` (WASAPI process loopback). O PCM (s16, estéreo, 48 kHz) vai por IPC (`app-audio`) e vira trilha no renderer via `MediaStreamTrackGenerator` + `AudioData` (`attachAppAudio`). `appAudioGen` evita que a troca de janela ao vivo desligue a captura nova. Tela inteira continua com o `loopback` do sistema. Se falhar, cai no som do PC com aviso. Testado ponta a ponta e no app empacotado (100% da energia em 440 Hz, sem vazamento).
+  - **Web:** pede `windowAudio: 'window'` ao Chrome (fallback sem ele se der TypeError). O MDN diz que o Chrome 141+ só aceita `exclude`/`system`, mas o Chrome 158 aceitou o valor. Falta confirmar com o amigo se o seletor do Chrome oferece "áudio da janela".
+  - Volume: a captura por processo vem no volume da sessão do app (pico baixo nos testes). Quem assiste pode subir até 200%.
 - O app desktop rodou no Windows do usuário com o SAC desligado. Ainda não foram confirmados um por um:
-  - áudio `loopback` do Electron
+  - áudio `loopback` do Electron (o som de um aplicativo só foi testado aqui, com um tom; falta testar com um jogo de verdade)
   - `restrictOwnAudio` (evita eco)
   - H.264 por hardware
   - bandeja e ícone de sobreposição

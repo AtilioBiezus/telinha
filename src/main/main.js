@@ -8,6 +8,7 @@ const {
 } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
+const os = require('node:os')
 
 // Perfil separado (útil para rodar duas cópias no mesmo PC para teste: TELINHA_PROFILE=b)
 if (process.env.TELINHA_PROFILE) {
@@ -189,10 +190,56 @@ ipcMain.handle('get-sources', async () => {
     })
 })
 
-ipcMain.handle('select-source', (_e, sel) => {
+// ---------- som de um aplicativo só (Windows 11 / build 20348+) ----------
+// Ao transmitir uma JANELA com som, captura só o som do programa dono dela (e dos processos filhos),
+// em vez do som do PC inteiro, que levaria junto a call do Discord e daria eco pra quem assiste.
+// O PCM (16 bits, estéreo, 48 kHz) vai pro renderer por IPC e vira uma trilha de áudio da transmissão.
+let appAudio = null
+let windowPidFn = null
+function appAudioSupported () {
+  return process.platform === 'win32' && Number(os.release().split('.')[2] || 0) >= 20348
+}
+function windowPid (sourceId) {
+  const m = /^window:(\d+):/.exec(sourceId)
+  if (!m || !appAudioSupported()) return 0
+  try {
+    if (!windowPidFn) {
+      const koffi = require('koffi')
+      const fn = koffi.load('user32.dll').func('uint32 __stdcall GetWindowThreadProcessId(uintptr hWnd, _Out_ uint32 *pid)')
+      windowPidFn = hwnd => { const out = [0]; fn(hwnd, out); return out[0] }
+    }
+    return windowPidFn(Number(m[1])) || 0
+  } catch { return 0 }
+}
+function stopAppAudio () {
+  if (!appAudio) return
+  try { appAudio.stop() } catch {}
+  appAudio = null
+}
+function startAppAudio (pid, wc) {
+  stopAppAudio()
+  const { LoopbackCapture } = require('loopback-capture')
+  const cap = new LoopbackCapture()
+  cap.start(pid, chunk => { if (!wc.isDestroyed()) wc.send('app-audio', chunk) })
+  appAudio = cap
+}
+
+ipcMain.handle('select-source', (e, sel) => {
+  stopAppAudio()
   pendingSource = sel && sel.id ? { id: String(sel.id), name: String(sel.name || ''), audio: !!sel.audio } : null
-  return true
+  // sel.appAudio: o renderer consegue montar a trilha a partir do PCM (MediaStreamTrackGenerator)
+  if (!pendingSource || !pendingSource.audio || !sel.appAudio || !pendingSource.id.startsWith('window:')) return { appAudio: false }
+  const pid = windowPid(pendingSource.id)
+  if (!pid || pid === process.pid) return { appAudio: false, fallback: true }
+  try {
+    startAppAudio(pid, e.sender)
+    pendingSource.audio = false // o getDisplayMedia pega só o vídeo; o som vem daqui
+    return { appAudio: true }
+  } catch (err) {
+    return { appAudio: false, fallback: true, error: String(err && err.message || err) }
+  }
 })
+ipcMain.on('stop-app-audio', stopAppAudio)
 
 ipcMain.on('set-live', (_e, s) => { liveState = { live: !!s.live, title: String(s.title || '') }; updateTray() })
 ipcMain.on('set-prefs', (_e, p) => { prefs = { ...prefs, ...p } })
@@ -231,7 +278,7 @@ ipcMain.handle('popout-on-top', (_e, frameName, on) => {
   return w.isAlwaysOnTop()
 })
 
-ipcMain.handle('app-info', () => ({ version: app.getVersion(), packaged: app.isPackaged, store: !!process.windowsStore }))
+ipcMain.handle('app-info', () => ({ version: app.getVersion(), packaged: app.isPackaged, store: !!process.windowsStore, appAudio: appAudioSupported() }))
 ipcMain.on('install-update', () => { quitting = true; try { require('electron-updater').autoUpdater.quitAndInstall() } catch {} })
 
 // ---------- atualizações automáticas (via GitHub Releases, se configurado) ----------
@@ -252,7 +299,7 @@ function setupUpdates () {
 // ---------- ciclo de vida ----------
 app.on('second-instance', showWindow)
 app.on('before-quit', () => { quitting = true })
-app.on('will-quit', () => globalShortcut.unregisterAll())
+app.on('will-quit', () => { globalShortcut.unregisterAll(); stopAppAudio() })
 app.on('window-all-closed', () => { if (quitting || !prefs.minimizeToTray) app.quit() })
 
 app.whenReady().then(() => {

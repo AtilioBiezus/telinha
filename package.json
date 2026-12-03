@@ -1,7 +1,7 @@
 {
   "name": "telinha",
   "productName": "DaTela",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Compartilhamento de tela entre amigos, estilo Go Live do Discord",
   "main": "src/main/main.js",
   "author": "Atilio Biezus",
@@ -15,11 +15,13 @@
     "playwright-core": "^1.65.2",
     "png-to-ico": "^3.0.2",
     "resedit": "^2.0.3",
-    "ws": "^8.23.1",
-    "trystero": "0.27.0"
+    "trystero": "0.27.0",
+    "ws": "^8.23.1"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "koffi": "^3.4.0",
+    "loopback-capture": "^5.0.0"
   },
   "scripts": {
     "build": "node build.mjs",
