@@ -416,7 +416,15 @@ async function startShare (source) {
   if (D && source) await D.selectSource({ id: source.id, name: source.name, audio: S.audio })
   let stream
   try {
-    stream = await navigator.mediaDevices.getDisplayMedia(captureConstraints())
+    const opts = captureConstraints()
+    try {
+      // Navegador: pede o som só da janela escolhida (windowAudio: 'window'). Hoje o Chrome ainda não aceita esse
+      // valor e recusa com TypeError antes de abrir o seletor; aí cai no pedido normal (som do PC inteiro).
+      stream = await navigator.mediaDevices.getDisplayMedia(D || !S.audio ? opts : { ...opts, windowAudio: 'window' })
+    } catch (e) {
+      if (e.name !== 'TypeError' || D || !S.audio) throw e
+      stream = await navigator.mediaDevices.getDisplayMedia(opts)
+    }
   } catch (e) {
     if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast('Não foi possível capturar a tela: ' + e.message, { kind: 'error' })
     return false
