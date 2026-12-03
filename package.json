@@ -1,0 +1,99 @@
+{
+  "name": "telinha",
+  "productName": "Telinha",
+  "version": "1.0.0",
+  "description": "Compartilhamento de tela entre amigos, estilo Go Live do Discord",
+  "main": "src/main/main.js",
+  "author": "Atilio Biezus",
+  "license": "MIT",
+  "private": true,
+  "devDependencies": {
+    "@trystero-p2p/ws-relay": "^0.27.0",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.2",
+    "png-to-ico": "^3.0.2",
+    "resedit": "^2.0.3",
+    "ws": "^8.23.1",
+    "trystero": "0.27.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "dist": "node build.mjs && electron-builder --win --x64 --publish never",
+    "release": "node build.mjs && electron-builder --win --x64 --publish always",
+    "test:web": "node build.mjs --test && python3 test/web_e2e.py",
+    "appx": "node build.mjs && electron-builder --win appx --x64 --publish never",
+    "installer-linux": "node build.mjs && electron-builder --win --x64 --dir && node scripts/make-installer.mjs"
+  },
+  "build": {
+    "appId": "com.telinha.app",
+    "productName": "Telinha",
+    "copyright": "Telinha",
+    "files": [
+      "src/main/**",
+      "src/renderer-dist/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Telinha",
+      "artifactName": "Telinha-Setup-${version}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "allowToChangeInstallationDirectory": false,
+      "license": "build/privacidade.txt",
+      "runAfterFinish": true
+    },
+    "afterPack": "scripts/after-pack.cjs",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "SEU_USUARIO_GITHUB",
+        "repo": "telinha",
+        "releaseType": "release"
+      }
+    ],
+    "appx": {
+      "applicationId": "Telinha",
+      "identityName": "SEU_IDENTITY_NAME",
+      "publisher": "CN=SEU_PUBLISHER",
+      "publisherDisplayName": "Atilio Biezus",
+      "displayName": "Telinha",
+      "backgroundColor": "#1e1f22",
+      "languages": [
+        "pt-BR"
+      ],
+      "showNameOnTiles": true
+    }
+  },
+  "homepage": "https://SEU_USUARIO_GITHUB.github.io/telinha",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SEU_USUARIO_GITHUB/telinha.git"
+  }
+}

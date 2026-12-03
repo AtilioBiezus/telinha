@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src *">
+<title>Telinha</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%236d5efc%27/%3E%3Cpath d=%27M40 30v40l32-20z%27 fill=%27white%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="titlebar">
+  <div class="tb-brand"><span class="logo"></span>Telinha</div>
+  <div id="net" data-state="connecting" title="Conexão com os relays de descoberta"><i></i><span>Conectando…</span></div>
+</div>
+
+<div id="updateBar" class="hidden">
+  <span>✨ Uma nova versão da Telinha foi baixada.</span>
+  <button id="updateBtn" class="btn small primary">Reiniciar e atualizar</button>
+</div>
+
+<div id="layout">
+  <aside id="sidebar">
+    <div class="side-head">
+      <span>Amigos</span>
+      <button id="addFriendBtn" class="icon-btn" title="Adicionar amigo pelo PIN">＋</button>
+    </div>
+    <form id="addFriendForm" class="add-friend hidden" autocomplete="off">
+      <input id="addFriendPin" inputmode="numeric" maxlength="4" placeholder="PIN do amigo">
+      <button class="btn small primary">Adicionar</button>
+    </form>
+    <div id="friendList"></div>
+
+    <div id="liveBar" class="hidden">
+      <div class="lb-head">
+        <span class="live-pill">AO VIVO</span>
+        <span id="lbTitle" class="ellipsis"></span>
+      </div>
+      <div id="lbStats" class="lb-stats"></div>
+      <div id="lbViewers" class="lb-viewers"></div>
+      <div class="lb-actions">
+        <button id="lbSwitch" class="btn small" title="Trocar a tela ou janela">Trocar</button>
+        <button id="lbStop" class="btn small danger" title="Parar transmissão">Parar</button>
+      </div>
+    </div>
+
+    <div id="userPanel">
+      <div id="meAvatar" class="avatar"></div>
+      <div class="up-info">
+        <div id="meName" class="ellipsis"></div>
+        <button id="mePin" class="pin-chip" title="Clique pra copiar seu PIN"></button>
+      </div>
+      <button id="goLiveBtn" class="icon-btn" title="Transmitir tela">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-6v2h3v2H6v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm1 2v9h16V6H4Zm6 1.5 5 3-5 3v-6Z"/></svg>
+      </button>
+      <button id="muteAllBtn" class="icon-btn" title="Silenciar todas as telas">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path class="ico-on" fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4ZM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6Z"/><path class="ico-off" fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3Zm18.7 1.7-1.4-1.4L18 11.6l-2.3-2.3-1.4 1.4 2.3 2.3-2.3 2.3 1.4 1.4 2.3-2.3 2.3 2.3 1.4-1.4-2.3-2.3 2.3-2.3Z"/></svg>
+      </button>
+      <button id="settingsBtn" class="icon-btn" title="Configurações">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.3 2.9a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1L11 21h4l.3-2.9a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <div id="mainHead">
+      <button id="tabHome" class="tab active">Início</button>
+      <button id="tabStage" class="tab">Telas <span id="stageCount" class="count hidden"></span></button>
+      <div class="spacer"></div>
+      <form id="quickWatch" autocomplete="off" title="Assistir alguém que não está na sua lista">
+        <input id="quickPin" inputmode="numeric" maxlength="4" placeholder="Assistir PIN…">
+      </form>
+    </div>
+
+    <section id="home" class="view">
+      <div class="home-inner">
+        <h2 class="section-title">Ao vivo agora</h2>
+        <div id="liveCards" class="live-cards"></div>
+        <div id="nobodyLive" class="nobody">
+          <div class="nobody-art">🍿</div>
+          <div>Ninguém da sua lista está transmitindo agora.<br>Quando alguém entrar ao vivo, aparece aqui (e você recebe um aviso).</div>
+        </div>
+
+        <div class="home-grid">
+          <div class="card pin-card">
+            <div class="card-label">Seu PIN</div>
+            <div id="bigPin" class="big-pin"></div>
+            <p>Passe esse número pros seus amigos te adicionarem. Quem tem seu PIN vê quando você está ao vivo e pode assistir.</p>
+            <div class="row">
+              <button id="copyPinBtn" class="btn small">Copiar PIN</button>
+              <button id="homeGoLive" class="btn small primary">Transmitir tela</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-label">Adicionar amigo</div>
+            <form id="homeAddForm" class="row" autocomplete="off">
+              <input id="homeAddPin" class="pin-input" inputmode="numeric" maxlength="4" placeholder="0000">
+              <button class="btn primary">Adicionar</button>
+            </form>
+            <p>Digite o PIN de 4 números que aparece na Telinha do seu amigo. Ele aparece na lista à esquerda com o status (online, ao vivo…).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="stageView" class="view hidden">
+      <div id="stage" class="stage"></div>
+      <div id="strip" class="strip hidden"></div>
+    </section>
+  </main>
+</div>
+
+<template id="tileTpl">
+  <div class="tile">
+    <div class="tile-top">
+      <span class="live-pill hidden">AO VIVO</span>
+      <span class="avatar xs"></span>
+      <span class="t-name ellipsis"></span>
+      <span class="t-title ellipsis"></span>
+      <span class="t-viewers hidden"></span>
+      <span class="spacer"></span>
+      <span class="t-stats"></span>
+    </div>
+    <div class="t-video">
+      <video playsinline autoplay muted></video>
+      <div class="t-msg"></div>
+      <div class="t-popped hidden">Aberta numa janela separada</div>
+    </div>
+    <div class="tile-bar">
+      <button class="tb-btn b-mute" title="Silenciar">🔊</button>
+      <input class="vol" type="range" min="0" max="200" step="1" title="Volume">
+      <span class="vol-label">100%</span>
+      <span class="spacer"></span>
+      <button class="tb-btn b-stats" title="Estatísticas da conexão">📊</button>
+      <button class="tb-btn b-pop" title="Abrir em janela separada">⧉</button>
+      <button class="tb-btn b-focus" title="Destacar">⤢</button>
+      <button class="tb-btn b-fs" title="Tela cheia (ou duplo clique)">⛶</button>
+      <button class="tb-btn b-close danger" title="Parar de assistir">✕</button>
+    </div>
+  </div>
+</template>
+
+<!-- Modal: Transmitir tela (inspirado no Go Live) -->
+<dialog id="goLiveModal" class="modal wide">
+  <div class="modal-head">
+    <h2>Transmitir tela</h2>
+    <button class="icon-btn close-modal" title="Fechar">✕</button>
+  </div>
+  <div id="sourcePicker">
+    <div class="seg tabs-seg">
+      <button data-tab="window" class="active">Aplicativos</button>
+      <button data-tab="screen">Telas</button>
+    </div>
+    <div id="sourceGrid" class="source-grid"></div>
+  </div>
+  <div id="webPickerNote" class="note hidden">Ao clicar em <b>Ao vivo</b>, o navegador abre a janela dele já na aba <b>Tela inteira</b> com o som marcado: é só clicar na tela e em <b>Compartilhar</b>. Quer o seletor com miniaturas das janelas, igual ao Discord? Ele existe no programa da Telinha (exe).</div>
+  <div class="golive-settings">
+    <div>
+      <div class="field-label">Resolução</div>
+      <div id="resSeg" class="seg">
+        <button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="1440">1440p</button><button data-v="0">Original</button>
+      </div>
+    </div>
+    <div>
+      <div class="field-label">Quadros por segundo</div>
+      <div id="fpsSeg" class="seg">
+        <button data-v="15">15</button><button data-v="30">30</button><button data-v="60">60</button>
+      </div>
+    </div>
+    <div>
+      <div class="field-label">Prioridade</div>
+      <div id="prioSeg" class="seg">
+        <button data-v="motion" title="Bom pra jogos e vídeos">Fluidez</button><button data-v="detail" title="Bom pra texto e código">Nitidez</button>
+      </div>
+    </div>
+    <label class="check"><input id="audioCheck" type="checkbox"> Transmitir o som do PC</label>
+  </div>
+  <div class="modal-foot">
+    <span id="upEstimate" class="note"></span>
+    <span class="spacer"></span>
+    <button class="btn close-modal">Cancelar</button>
+    <button id="goLiveConfirm" class="btn primary">Ao vivo</button>
+  </div>
+</dialog>
+
+<!-- Modal: Configurações -->
+<dialog id="settingsModal" class="modal settings">
+  <nav class="set-nav">
+    <div class="set-nav-title">Configurações</div>
+    <button data-pane="account" class="active">Minha conta</button>
+    <button data-pane="stream">Transmissão</button>
+    <button data-pane="notif">Notificações e sons</button>
+    <button data-pane="keys">Atalhos</button>
+    <button data-pane="win" class="desktop-only">Windows</button>
+    <button data-pane="net">Rede</button>
+    <button data-pane="about">Sobre</button>
+  </nav>
+  <div class="set-body">
+    <button class="icon-btn close-modal set-close" title="Fechar (Esc)">✕</button>
+
+    <section data-pane="account">
+      <h2>Minha conta</h2>
+      <label class="field">Nome (como seus amigos te veem)
+        <input id="setName" maxlength="24">
+      </label>
+      <div class="field">Cor do avatar
+        <div id="colorPick" class="color-pick"></div>
+      </div>
+      <div class="field">Seu PIN
+        <div class="row">
+          <div id="setPin" class="big-pin small"></div>
+          <button id="setCopyPin" class="btn small">Copiar</button>
+          <button id="setNewPin" class="btn small danger-outline">Gerar novo PIN</button>
+        </div>
+        <p class="note">Gerar um PIN novo faz quem tem o antigo perder acesso — eles vão precisar te adicionar de novo.</p>
+      </div>
+    </section>
+
+    <section data-pane="stream" class="hidden">
+      <h2>Transmissão</h2>
+      <label class="field">Codec de vídeo
+        <select id="setCodec">
+          <option value="H264">H.264 — usa a placa de vídeo, leve pro jogo (recomendado)</option>
+          <option value="AV1">AV1 — melhor imagem com menos internet (placas recentes)</option>
+          <option value="VP9">VP9 — boa imagem, usa mais o processador</option>
+          <option value="VP8">VP8 — compatível com tudo</option>
+        </select>
+      </label>
+      <p class="note">Vale pra quem está transmitindo. Se a outra pessoa não suportar, o app escolhe outro automaticamente.</p>
+      <label class="field">Qualidade máxima quando EU assisto
+        <select id="setRecvMax">
+          <option value="auto">Automática (o app reduz sozinho se o PC não der conta)</option>
+          <option value="1080">Até 1080p</option>
+          <option value="720">Até 720p (PC mais fraco ou internet lenta)</option>
+        </select>
+      </label>
+      <p class="note">Cada pessoa recebe a qualidade que o próprio PC aguenta, sem mudar pros outros.</p>
+      <label class="check"><input id="setSelfPreview" type="checkbox"> Mostrar a prévia da minha transmissão na área de telas</label>
+    </section>
+
+    <section data-pane="notif" class="hidden">
+      <h2>Notificações e sons</h2>
+      <label class="check"><input id="setNotifLive" type="checkbox"> Avisar quando um amigo entrar ao vivo</label>
+      <label class="check"><input id="setNotifViewer" type="checkbox"> Avisar quando alguém começar a assistir minha tela</label>
+      <label class="check"><input id="setNotifAdded" type="checkbox"> Avisar quando alguém me adicionar</label>
+      <label class="check"><input id="setSounds" type="checkbox"> Tocar sons (entrar ao vivo, alguém entrou, saiu…)</label>
+      <label id="webNotifRow" class="check hidden"><input id="setWebNotif" type="checkbox"> Mostrar notificações do Windows quando a aba estiver em segundo plano</label>
+      <button id="testSound" class="btn small">Testar sons</button>
+    </section>
+
+    <section data-pane="keys" class="hidden">
+      <h2>Atalhos</h2>
+      <p class="note">Funcionam mesmo com o jogo em tela cheia. Clique no campo e aperte a combinação. Backspace apaga.</p>
+      <label class="field">Começar / parar transmissão
+        <input id="keyStream" class="key-input" readonly>
+      </label>
+      <p class="note">Se você já transmitiu antes, o atalho volta a transmitir a mesma janela sem abrir nada.</p>
+      <label class="field">Silenciar / ativar o som de todas as telas
+        <input id="keyMute" class="key-input" readonly>
+      </label>
+      <p id="keyWarn" class="note warn hidden"></p>
+    </section>
+
+    <section data-pane="win" class="hidden">
+      <h2>Windows</h2>
+      <label class="check"><input id="setAutostart" type="checkbox"> Abrir a Telinha quando o Windows iniciar (minimizada na bandeja)</label>
+      <label class="check"><input id="setTray" type="checkbox"> Ao fechar a janela, manter a Telinha rodando na bandeja</label>
+      <p class="note">Rodando na bandeja você continua recebendo os avisos de “ao vivo”, igual ao Discord.</p>
+    </section>
+
+    <section data-pane="net" class="hidden">
+      <h2>Rede</h2>
+      <p class="note">A imagem vai direto do PC de quem transmite pro PC de quem assiste. Se alguém não conseguir conectar (4G, alguns provedores), configure um servidor TURN grátis — por exemplo o do <a href="https://www.metered.ca/stun-turn" target="_blank">Metered (Open Relay)</a> — e cole os mesmos dados em todos os PCs.</p>
+      <label class="field">URLs do TURN (separadas por vírgula)
+        <input id="turnUrls" placeholder="turn:global.relay.metered.ca:80, turns:global.relay.metered.ca:443?transport=tcp">
+      </label>
+      <div class="row">
+        <label class="field grow">Usuário <input id="turnUser"></label>
+        <label class="field grow">Senha <input id="turnPass" type="password"></label>
+      </div>
+      <button id="saveTurn" class="btn small primary">Salvar e reconectar</button>
+
+      <h2 style="margin-top:10px">Privacidade</h2>
+      <label class="check"><input id="setOffline" type="checkbox"> Modo offline — não conectar em ninguém nem nos relays (ninguém te vê e nada sai do seu PC)</label>
+      <p class="note">Detalhes em <a href="https://github.com/" id="privacyLink" target="_blank">Política de privacidade</a>.</p>
+      <h2 style="margin-top:10px">Relays de descoberta</h2>
+      <p class="note">Servidores públicos e gratuitos que só servem pra um PC achar o outro. <b>Todos do grupo precisam usar a mesma lista</b> — deixe vazio pra usar a padrão.</p>
+      <ul id="relayList" class="relay-list"></ul>
+      <label class="field">Relays personalizados (um por linha)
+        <textarea id="relayUrls" rows="4"></textarea>
+      </label>
+      <div class="row">
+        <button id="saveRelays" class="btn small primary">Salvar e reconectar</button>
+        <button id="copyDiag" class="btn small">Copiar diagnóstico</button>
+      </div>
+    </section>
+
+    <section data-pane="about" class="hidden">
+      <h2>Sobre</h2>
+      <p><b>Telinha</b> <span id="appVersion"></span> — compartilhamento de tela entre amigos.</p>
+      <p class="note">Sem servidor e sem conta: a descoberta usa relays públicos gratuitos e a imagem vai direto entre os PCs, criptografada (WebRTC). Quem transmite envia uma cópia pra cada pessoa assistindo, então o upload da sua internet é o limite.</p>
+      <p class="note">Dicas: duplo clique numa tela pra tela cheia · clique com o botão direito num amigo pra mais opções · ⧉ abre a transmissão numa janela que pode ficar sempre no topo.</p>
+    </section>
+  </div>
+</dialog>
+
+<!-- Diálogo genérico -->
+<dialog id="askModal" class="modal small">
+  <form method="dialog">
+    <h2 id="askTitle"></h2>
+    <p id="askText" class="note"></p>
+    <input id="askInput" class="hidden" maxlength="24">
+    <div class="modal-foot">
+      <span class="spacer"></span>
+      <button value="cancel" class="btn">Cancelar</button>
+      <button id="askOk" value="ok" class="btn primary">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="ctxMenu" class="ctx hidden"></div>
+<div id="toasts"></div>
+<video id="hostVideo" muted playsinline autoplay class="offscreen"></video>
+
+<script src="app.js"></script>
+</body>
+</html>

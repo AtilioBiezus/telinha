@@ -1,0 +1,49 @@
+# Gera os instaladores da Telinha no Windows do GitHub (grátis).
+#  - Manual: aba Actions → "Gerar instaladores" → Run workflow. Os arquivos ficam em "Artifacts".
+#  - Versão nova: mude "version" no package.json e rode:  git tag v1.0.1 && git push --tags
+#    → cria um Release com o instalador (.exe) e a Telinha instalada pelo .exe se atualiza sozinha.
+#  - Pacote da Microsoft Store (.appx): é gerado quando as variáveis STORE_IDENTITY_NAME, STORE_PUBLISHER
+#    e STORE_PUBLISHER_NAME estiverem cadastradas em Settings → Secrets and variables → Actions → Variables
+#    (os valores aparecem no Partner Center, em "Identidade do produto").
+name: Gerar instaladores
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node build.mjs
+
+      - name: Instalador .exe (sem publicar)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Instalador .exe + Release com atualização automática
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: npx electron-builder --win nsis --x64 --publish always -c.publish.owner=${{ github.repository_owner }} -c.publish.repo=${{ github.event.repository.name }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pacote da Microsoft Store (.appx)
+        if: ${{ vars.STORE_IDENTITY_NAME != '' }}
+        run: >
+          npx electron-builder --win appx --x64 --publish never
+          "-c.appx.identityName=${{ vars.STORE_IDENTITY_NAME }}"
+          "-c.appx.publisher=${{ vars.STORE_PUBLISHER }}"
+          "-c.appx.publisherDisplayName=${{ vars.STORE_PUBLISHER_NAME }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Telinha-instaladores
+          path: |
+            release/*.exe
+            release/*.appx
