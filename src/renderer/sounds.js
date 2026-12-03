@@ -1,5 +1,5 @@
 // Sons curtinhos gerados na hora (sem arquivos de áudio).
-let ctx = null
+import { audioCtx, markSound } from './audio.js'
 let enabled = true
 const tones = {
   live: [[523.25, 0], [659.25, 0.09], [783.99, 0.18]], // subindo: alguém entrou ao vivo / você começou
@@ -10,8 +10,8 @@ const tones = {
 function play (name) {
   if (!enabled || !tones[name]) return
   try {
-    ctx = ctx || new AudioContext()
-    if (ctx.state === 'suspended') ctx.resume()
+    markSound(1200)
+    const ctx = audioCtx()
     const t0 = ctx.currentTime + 0.01
     for (const [freq, at] of tones[name]) {
       const o = ctx.createOscillator(); const g = ctx.createGain()

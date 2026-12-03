@@ -9,6 +9,7 @@
  */
 import { joinRoom, relayStatus, DEFAULT_RELAYS } from 'telinha-net'
 import { sounds } from './sounds.js'
+import { audioCtx, masterGain, holdAudio } from './audio.js'
 
 const D = window.desktop || null // ponte com o Electron (null na versão web)
 const APP_ID = 'telinha-v2-desktop-8q3z7m2k'
@@ -200,11 +201,12 @@ function openHostRoom () {
   room.onPeerJoin(({ peerId }) => {
     act.send(hostState(), { target: peerId }).catch(() => {})
     if (host.stream && host.lastThumb) thumbAct.send(host.lastThumb, { target: peerId }).catch(() => {})
+    else if (host.stream) setTimeout(sendThumb, 500)
   })
   room.onPeerLeave(({ peerId }) => {
     const g = host.guests.get(peerId)
     host.guests.delete(peerId); host.sentTo.delete(peerId)
-    if (g?.watching) { sounds.play('leave'); broadcastState() }
+    if (g?.watching) { sounds.play('leave'); broadcastState(); updateCaptureRate() }
     renderLiveBar()
   })
   act.onMessage((d, { peerId, userId }) => {
@@ -233,7 +235,7 @@ function closeHostRoom () {
 function onGuestHello (d, peerId, userId) {
   if (host.kicked.has(userId)) { host.act.send({ t: 'kick' }, { target: peerId }).catch(() => {}); return }
   const prev = host.guests.get(peerId)
-  const g = { name: cleanName(d.name), color: cleanColor(d.color), pin: isPin(d.pin) ? d.pin : null, watching: !!d.watching, userId, maxH: Math.max(0, Number(d.maxH) || 0), lower: prev?.lower || 0 }
+  const g = { name: cleanName(d.name), color: cleanColor(d.color), pin: isPin(d.pin) ? d.pin : null, watching: !!d.watching, userId, maxH: Math.max(0, Number(d.maxH) || 0), maxFps: Math.max(0, Number(d.maxFps) || 0), lower: prev?.lower || 0 }
   host.guests.set(peerId, g)
 
   // alguém te adicionou e você ainda não tem a pessoa: oferecer adicionar de volta (uma vez por sessão)
@@ -249,7 +251,8 @@ function onGuestHello (d, peerId, userId) {
     sounds.play('leave')
     stopSendingTo(peerId)
   }
-  if (prev && prev.maxH !== g.maxH) tunePeer(peerId)
+  if (prev && (prev.maxH !== g.maxH || prev.maxFps !== g.maxFps)) tunePeer(peerId)
+  if (!prev || prev.watching !== g.watching) updateCaptureRate()
   if (!prev || prev.watching !== g.watching || prev.name !== g.name || prev.color !== g.color) broadcastState()
   renderLiveBar()
 }
@@ -296,8 +299,14 @@ function warnBlack (who) {
 
 // Confere se um vídeo está todo preto (amostra pequena, barato)
 const blackCanvas = document.createElement('canvas'); blackCanvas.width = 32; blackCanvas.height = 18
+function isBlackCanvas (canvas) {
+  const d = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height).data
+  let max = 0
+  for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i], d[i + 1], d[i + 2])
+  return max < 14
+}
 function isBlackFrame (video) {
-  if (!video.videoWidth) return false
+  if (!video.videoWidth || video.paused) return false
   try {
     const g = blackCanvas.getContext('2d', { willReadFrequently: true })
     g.drawImage(video, 0, 0, 32, 18)
@@ -344,6 +353,7 @@ function peerLimits (peerId, track) {
   const h = track.getSettings?.().height || Number(S.res) || 1080
   let scale = 1; let fps = S.fps; let kbps = currentKbps()
   if (g.maxH && h > g.maxH) scale = h / g.maxH
+  if (g.maxFps) fps = Math.min(fps, g.maxFps)
   const lower = g.lower || 0
   if (lower >= 1) { fps = Math.min(fps, 30); scale = Math.max(scale, h / 1080) }
   if (lower >= 2) scale = Math.max(scale, h / 720)
@@ -372,6 +382,19 @@ async function applyTuning (pc) {
       try { delete p.degradationPreference; await sender.setParameters(p) } catch (err) { console.warn('setParameters', err) }
     }
   }
+}
+
+// Sem ninguém assistindo, a captura cai pra 5 fps (só alimenta a prévia e a miniatura).
+function updateCaptureRate () {
+  const vt = host.stream?.getVideoTracks()[0]
+  if (!vt || vt.readyState !== 'live') return
+  const watchers = [...host.guests.values()].some(g => g.watching)
+  const want = watchers ? S.fps : 5
+  if (host._capFps === want) return
+  host._capFps = want
+  const v = { ...captureConstraints().video, frameRate: { ideal: want, max: want } }
+  delete v.displaySurface
+  vt.applyConstraints(v).catch(e => console.warn('applyConstraints', e))
 }
 
 // ----- começar / parar transmissão -----
@@ -403,6 +426,7 @@ async function startShare (source) {
   const wasLive = !!host.stream
   if (host.stream) dropHostStream(host.stream)
   host.stream = stream
+  host._capFps = S.fps
   host.title = cleanTitle(source?.name || (D ? vt?.label : '') || 'Tela compartilhada')
   host.quality = `${S.res === '0' ? 'Original' : S.res + 'p'} · ${S.fps} fps`
   if (source) { host.lastSource = { id: source.id, name: source.name }; store.set('lastSource', host.lastSource) }
@@ -410,18 +434,19 @@ async function startShare (source) {
 
   for (const [peerId, g] of host.guests) if (g.watching) sendStreamTo(peerId)
   broadcastState()
-  $('#hostVideo').srcObject = stream
-  $('#hostVideo').play().catch(() => {})
+  updateCaptureRate()
   clearInterval(host.thumbTimer)
   setTimeout(sendThumb, 1500)
   host.thumbTimer = setInterval(sendThumb, 15000)
   host.blackCount = 0
   clearInterval(host.blackTimer)
-  host.blackTimer = setInterval(() => {
-    if (!host.stream) return clearInterval(host.blackTimer)
-    host.blackCount = isBlackFrame($('#hostVideo')) ? host.blackCount + 1 : 0
-    if (host.blackCount === 4) warnBlack(null)
-  }, 2500)
+  let checks = 0
+  host.blackTimer = setInterval(async () => {
+    if (!host.stream || ++checks > 12) return clearInterval(host.blackTimer) // só no primeiro minuto
+    const small = await grabSmall(32, 18)
+    host.blackCount = small && isBlackCanvas(small) ? host.blackCount + 1 : 0
+    if (host.blackCount === 3) warnBlack(null)
+  }, 5000)
   clearInterval(host.statsTimer)
   host.statsTimer = setInterval(updateHostStats, 2000)
   if (!wasLive) sounds.play('live')
@@ -447,22 +472,44 @@ function stopShare () {
   dropHostStream(s)
   clearInterval(host.thumbTimer); clearInterval(host.statsTimer); clearInterval(host.blackTimer)
   $('#hostVideo').srcObject = null
+  host._ic = null
   broadcastState()
   sounds.play('end')
   D?.setLive({ live: false })
   renderAll()
 }
 
+// Pega um quadro da captura direto (ImageCapture), sem precisar de um <video> tocando o tempo todo.
+async function grabSmall (w, hgt) {
+  const vt = host.stream?.getVideoTracks()[0]
+  if (!vt || vt.readyState !== 'live') return null
+  let src = null; let sw = 0; let sh = 0
+  try {
+    if (window.ImageCapture) {
+      if (!host._ic || host._ic.track !== vt) host._ic = new ImageCapture(vt)
+      src = await host._ic.grabFrame(); sw = src.width; sh = src.height
+    }
+  } catch { src = null }
+  if (!src) { // plano B: <video> escondido
+    const v = $('#hostVideo')
+    if (v.srcObject !== host.stream) { v.srcObject = host.stream; await v.play().catch(() => {}); await sleep(300) }
+    if (!v.videoWidth) return null
+    src = v; sw = v.videoWidth; sh = v.videoHeight
+  }
+  const c = document.createElement('canvas'); c.width = w; c.height = hgt
+  const g = c.getContext('2d', { willReadFrequently: w <= 64 })
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, hgt)
+  const r = Math.min(w / sw, hgt / sh)
+  g.drawImage(src, (w - sw * r) / 2, (hgt - sh * r) / 2, sw * r, sh * r)
+  src.close?.()
+  return c
+}
+
 async function sendThumb () {
-  const v = $('#hostVideo')
-  if (!host.stream || !v.videoWidth) return
-  const c = document.createElement('canvas'); c.width = 384; c.height = 216
-  const g = c.getContext('2d')
-  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height)
-  const r = Math.min(c.width / v.videoWidth, c.height / v.videoHeight)
-  const w = v.videoWidth * r; const hh = v.videoHeight * r
-  g.drawImage(v, (c.width - w) / 2, (c.height - hh) / 2, w, hh)
-  const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.7))
+  if (!host.stream || !host.guests.size) return // ninguém online pra ver a miniatura
+  const c = await grabSmall(320, 180)
+  if (!c) return
+  const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.6))
   if (!blob || !host.stream) return
   host.lastThumb = blob
   host.thumbAct?.send(blob).catch(() => {})
@@ -575,8 +622,37 @@ function disconnect (c) {
 }
 
 function sendHello (c, target) {
-  c.act.send({ t: 'hello', name: me.name, color: me.color, pin: me.pin, watching: c.watching, maxH: S.recvMax === 'auto' ? 0 : Number(S.recvMax) }, target ? { target } : undefined).catch(() => {})
+  const r = desiredRecv(c)
+  c._recv = r.h + '/' + r.fps
+  c.act.send({ t: 'hello', name: me.name, color: me.color, pin: me.pin, watching: c.watching, maxH: r.h, maxFps: r.fps }, target ? { target } : undefined).catch(() => {})
 }
+
+// Pede ao anfitrião só a resolução que cabe no espaço da tela aqui (igual ao Discord):
+// tela pequena na faixa ou janela escondida = 360p a 15 fps (o som continua normal).
+const TIERS = [360, 540, 720, 1080, 1440]
+function userCapH () { return S.recvMax === 'auto' ? 0 : Number(S.recvMax) }
+function capped (h) { const cap = userCapH(); return cap && (!h || h > cap) ? cap : h }
+function desiredRecv (c) {
+  const low = { h: 360, fps: 15 }
+  if (!c.watching) return low
+  if (c.pop && !c.pop.w.closed) return { h: capped(0), fps: 0 }
+  if (document.hidden || $('#stageView').classList.contains('hidden') || !c.tile) return low
+  const fs = document.fullscreenElement
+  if (fs && fs.contains(c.tile.root)) return { h: capped(0), fps: 0 }
+  if (fs) return low
+  if (c.tile.root.parentNode === $('#strip')) return low
+  const px = c.tile.root.clientHeight * (window.devicePixelRatio || 1)
+  if (!px) return { h: capped(0), fps: 0 }
+  const tier = TIERS.find(t => t >= px * 0.9) || 0
+  return { h: capped(tier), fps: 0 }
+}
+const updateRecvAll = debounce(() => {
+  for (const c of conns.values()) {
+    if (!c.watching || !c.hostPeerId) continue
+    const r = desiredRecv(c)
+    if (c._recv !== r.h + '/' + r.fps) sendHello(c, c.hostPeerId)
+  }
+}, 400)
 
 function onHostState (c, d, peerId) {
   const prevLive = !!c.info?.live
@@ -651,14 +727,9 @@ const watchingCount = () => [...conns.values()].filter(c => c.watching).length
 
 // ----- áudio (volume até 200% e "silenciar tudo") -----
 function ensureAudio () {
-  if (!ctx) {
-    ctx = new AudioContext({ latencyHint: 'interactive' })
-    master = ctx.createGain()
-    master.gain.value = S.muteAll ? 0 : 1
-    master.connect(ctx.destination)
-    document.addEventListener('pointerdown', () => { if (ctx.state === 'suspended') ctx.resume() })
-  }
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+  const first = !ctx
+  ctx = audioCtx(); master = masterGain()
+  if (first) master.gain.value = S.muteAll ? 0 : 1
 }
 function setMuteAll (on) {
   S.muteAll = on; saveSettings()
@@ -674,7 +745,7 @@ function applyVolume (c) {
 }
 
 function attach (c, stream) {
-  if (c.audio) { try { c.audio.src.disconnect(); c.audio.gain.disconnect() } catch {} c.audio = null }
+  if (c.audio) { try { c.audio.src.disconnect(); c.audio.gain.disconnect() } catch {} c.audio = null; holdAudio(-1) }
   clearInterval(c.statsTimer)
   c.stream = stream
   if (c.pop) setPopStream(c)
@@ -688,7 +759,7 @@ function attach (c, stream) {
     return
   }
   v.srcObject = stream
-  v.play().catch(() => {})
+  if (!document.hidden && !$('#stageView').classList.contains('hidden')) v.play().catch(() => {})
   c.tile.root.classList.add('playing')
   if (stream.getAudioTracks().length) {
     ensureAudio()
@@ -697,6 +768,7 @@ function attach (c, stream) {
       const gain = ctx.createGain()
       src.connect(gain).connect(master)
       c.audio = { src, gain }
+      holdAudio(+1)
       applyVolume(c)
     } catch (e) { console.warn('audio', e) }
   }
@@ -722,6 +794,7 @@ async function watchVideoHealth (c, stream) {
   for (let i = 0; i < 40; i++) {
     await sleep(2500)
     if (c.stream !== stream || !c.watching || !c.tile) return
+    if (document.hidden || $('#stageView').classList.contains('hidden')) { stuck = 0; blackTicks = 0; continue } // fora de vista: não avalia
     const pc = c.hostPeerId && c.room.getPeers()[c.hostPeerId]?.connection
     const vt = stream.getVideoTracks()[0]
     if (!pc || !vt) continue
@@ -791,7 +864,8 @@ function popout (c) {
   video.addEventListener('dblclick', () => { if (doc.fullscreenElement) doc.exitFullscreen(); else doc.documentElement.requestFullscreen() })
   c.pop = { w, name, video }
   setPopStream(c)
-  w.addEventListener('pagehide', () => { if (c.pop?.w === w) { c.pop = null; renderTile(c) } })
+  updateRecvAll()
+  w.addEventListener('pagehide', () => { if (c.pop?.w === w) { c.pop = null; renderTile(c); updateRecvAll() } })
   renderTile(c)
 }
 function setPopStream (c) {
@@ -809,9 +883,22 @@ function showView (v) {
   $('#tabHome').classList.toggle('active', v === 'home')
   $('#tabStage').classList.toggle('active', v === 'stage')
   if (v === 'stage') layoutStage()
+  else { renderHome(); setTilesPlaying(false) } // telas fora de vista não precisam ser desenhadas
+  updateRecvAll()
+}
+function setTilesPlaying (on) {
+  const vids = [...conns.values()].filter(c => c.tile).map(c => c.tile.video)
+  if (selfTile) vids.push(selfTile.video)
+  for (const v of vids) { if (!v.srcObject) continue; if (on) v.paused && v.play().catch(() => {}); else v.pause() }
 }
 
+let renderQueued = false
 function renderAll () {
+  if (renderQueued) return
+  renderQueued = true
+  requestAnimationFrame(() => { renderQueued = false; renderAllNow() })
+}
+function renderAllNow () {
   renderMe(); renderFriends(); renderHome(); renderLiveBar(); layoutStage()
   for (const c of conns.values()) if (c.tile) renderTile(c)
 }
@@ -896,6 +983,7 @@ function friendRow (pin, c, temp) {
 }
 
 function renderHome () {
+  if ($('#home').classList.contains('hidden')) return
   const wrap = $('#liveCards')
   wrap.textContent = ''
   const live = [...conns.values()].filter(c => c.online && c.info?.live)
@@ -1029,7 +1117,8 @@ function layoutStage () {
     t.root.classList.toggle('focused', !!focusMode && t.key === focusKey)
   }
   stage.dataset.count = String(focusMode ? 1 : Math.min(tiles.length, 6))
-  for (const t of tiles) if (t.video.srcObject && t.video.paused) t.video.play().catch(() => {})
+  if (!$('#stageView').classList.contains('hidden') && !document.hidden) setTilesPlaying(true)
+  updateRecvAll()
   if (!tiles.length && !$('#stageView').classList.contains('hidden')) showView('home')
 }
 
@@ -1298,7 +1387,7 @@ function bindUI () {
   chk('#setTray', 'tray', () => D?.setPrefs({ minimizeToTray: S.tray }))
   chk('#setAutostart', 'autostart', async () => { if (D) { const ok = await D.setAutostart(S.autostart); if (S.autostart && !ok) toast('Isso só funciona na versão instalada da Telinha.', { kind: 'warn' }) } })
   $('#setCodec').onchange = () => { S.codec = $('#setCodec').value; saveSettings(); if (host.stream) toast('O codec novo vale a partir da próxima vez que alguém começar a assistir.') }
-  $('#setRecvMax').onchange = () => { S.recvMax = $('#setRecvMax').value; saveSettings(); for (const c of conns.values()) if (c.hostPeerId) sendHello(c, c.hostPeerId) }
+  $('#setRecvMax').onchange = () => { S.recvMax = $('#setRecvMax').value; saveSettings(); updateRecvAll() }
   $('#testSound').onclick = () => { sounds.play('live'); setTimeout(() => sounds.play('join'), 700); setTimeout(() => sounds.play('leave'), 1300) }
   bindKeyInput('#keyStream', 'keyStream'); bindKeyInput('#keyMute', 'keyMute')
   $('#setOffline').onchange = () => {
@@ -1319,6 +1408,13 @@ function bindUI () {
     reconnectAll()
   }
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) setTilesPlaying(false)
+    else { renderAll(); if (!$('#stageView').classList.contains('hidden')) setTilesPlaying(true) }
+    updateRecvAll()
+  })
+  document.addEventListener('fullscreenchange', updateRecvAll)
+  window.addEventListener('resize', updateRecvAll)
   document.addEventListener('click', e => { if (!e.target.closest('#ctxMenu')) hideCtx() })
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtx() })
   window.addEventListener('blur', hideCtx)
