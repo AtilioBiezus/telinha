@@ -4,7 +4,7 @@ App de compartilhamento de tela entre amigos, no estilo Go Live do Discord. Uso 
 
 ## Estado atual (03/12/2026)
 
-- **Versão principal: o HTML** (`web/index.html`, distribuído como `Telinha-web.html`). Os amigos abrem o arquivo local no Chrome/Edge. Testado entre duas redes diferentes: conectou, teve som e a tela do usuário apareceu do outro lado.
+- **Versão principal: o HTML** (`web/index.html`, distribuído como `Telinha-web.html`). Os amigos abrem o arquivo local no Chrome/Edge. Testado entre duas redes diferentes: conectou, teve som e a tela do usuário apareceu do outro lado. **Também publicado em https://atiliobiezus.github.io/telinha/** (deploy automático a cada push na `main`, pelo `pages.yml`). PIN e amigos são salvos por origem, então o site e o arquivo local têm PINs diferentes.
 - **App desktop (Electron, `.exe`):** pronto e **testado no Windows com o SAC desligado (funcionou)**. Com o SAC ligado é bloqueado, porque não tem assinatura digital. Desktop e web usam o mesmo protocolo e conversam entre si.
 - **Tela preta do amigo (DalPrá): resolvida e confirmada no HTML** (troca automática de codec, redução de qualidade por espectador, limite "Qualidade máxima quando EU assisto", aviso de captura preta).
 - **GitHub:** repositório público na conta **pessoal** `AtilioBiezus` (e-mail atilio.biezus@gmail.com). **Nunca usar a conta da Tog** (`atiliobiezustoglab`, que é a conta ativa do `gh` nesta máquina): usar `GH_TOKEN=$(gh auth token --user AtilioBiezus)`. O git local deste repo já usa o e-mail pessoal. Pages: https://atiliobiezus.github.io/telinha/
