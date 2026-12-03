@@ -1370,7 +1370,7 @@ function reconnectAll () {
 }
 
 function init () {
-  try { $('#privacyLink').href = __PRIVACY_URL__ } catch {}
+  try { if (__PRIVACY_URL__.includes('SEU_USUARIO')) $('#privacyLink').parentElement.classList.add('hidden'); else $('#privacyLink').href = __PRIVACY_URL__ } catch {}
   sounds.setEnabled(S.sounds)
   bindUI()
   setMuteAll(S.muteAll)
