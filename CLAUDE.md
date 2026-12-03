@@ -5,8 +5,10 @@ App de compartilhamento de tela entre amigos, no estilo Go Live do Discord. Uso 
 ## Estado atual (03/12/2026)
 
 - **Versão principal: o HTML** (`web/index.html`, distribuído como `Telinha-web.html`). Os amigos abrem o arquivo local no Chrome/Edge. Testado entre duas redes diferentes: conectou, teve som e a tela do usuário apareceu do outro lado.
-- **App desktop (Electron, `.exe`):** pronto, mas o **Smart App Control (SAC)** do Windows 11 do usuário bloqueia, porque o app não tem assinatura digital. Só roda com o SAC desligado. Desktop e web usam o mesmo protocolo e conversam entre si.
-- **Último problema real, correção ainda não confirmada:** a tela do amigo (DalPrá) ficava preta pro usuário (tinha som; a miniatura aparecia). O amigo transmitia em 1440p a 60 fps em H.264. Foram adicionados: troca automática de codec, redução automática de qualidade por espectador, limite manual "Qualidade máxima quando EU assisto" e aviso de captura preta. **Falta confirmar com eles.**
+- **App desktop (Electron, `.exe`):** pronto e **testado no Windows com o SAC desligado (funcionou)**. Com o SAC ligado é bloqueado, porque não tem assinatura digital. Desktop e web usam o mesmo protocolo e conversam entre si.
+- **Tela preta do amigo (DalPrá): resolvida e confirmada no HTML** (troca automática de codec, redução de qualidade por espectador, limite "Qualidade máxima quando EU assisto", aviso de captura preta).
+- **GitHub:** repositório público na conta **pessoal** `AtilioBiezus` (e-mail atilio.biezus@gmail.com). **Nunca usar a conta da Tog** (`atiliobiezustoglab`, que é a conta ativa do `gh` nesta máquina): usar `GH_TOKEN=$(gh auth token --user AtilioBiezus)`. O git local deste repo já usa o e-mail pessoal. Pages: https://atiliobiezus.github.io/telinha/
+- **O ambiente agora é Windows** (`D:\telinha\telinha`), não mais o Linux original.
 
 ## Estrutura
 
@@ -70,11 +72,16 @@ site/           privacidade.html (pro GitHub Pages / Store)
 - **O seletor de tela do navegador não pode ser trocado** na versão web (segurança do Chrome). O seletor estilo Discord existe só no Electron. O site consegue oferecer o "Compartilhar áudio do sistema", mas o Chrome **não deixa ligar sozinho**: a pessoa precisa clicar.
 - **SignPath (assinatura grátis) foi descartada:** o SAC também bloqueia DLLs sem assinatura (o Electron traz várias), e a SignPath só assina binários do próprio projeto.
 - **Caminho viável para o .exe com SAC ligado: Microsoft Store.** A conta individual é grátis, mas exige verificação com documento e selfie, e a Store assina o pacote. Já está preparado: target `appx` no `package.json` (placeholders `SEU_IDENTITY_NAME`/`SEU_PUBLISHER`, que vêm do Partner Center), ícones em `build/appx/`, política de privacidade e Modo offline. O usuário decidiu **ficar só com o HTML por enquanto**.
+- **Pesquisa de assinatura (dez/2026):**
+  - Certificado autoassinado **não serve**: o SAC só aceita certificados de autoridades do Microsoft Trusted Root Program, e não existe lista de exceção por app. Instalar o certificado na máquina do amigo não resolve.
+  - Azure Artifact Signing (ex-Trusted Signing, ~US$ 10/mês): para pessoa física, só EUA e Canadá. **Brasil não é aceito.**
+  - Certum Open Source Code Signing (para pessoa física, ~€ 69/ano + token ou nuvem): é um caminho pago possível, mas exige assinatura RSA (o SAC não aceita ECC) e não foi confirmado com o SAC.
+  - Por isso, as opções a custo zero são a Store e o próprio HTML/site.
 - Abrindo como arquivo (`file://`):
   - PIN e amigos ficam salvos por caminho do arquivo. Se o HTML mudar de pasta, gera PIN novo.
   - Notificação do navegador desativada, porque o Chrome não guarda a permissão (causava pop-up em loop).
 - Sem servidor, quem transmite codifica uma vez por espectador. Bom para 2 a 4 amigos.
-- Nunca testado em Windows real:
+- O app desktop rodou no Windows do usuário com o SAC desligado. Ainda não foram confirmados um por um:
   - áudio `loopback` do Electron
   - `restrictOwnAudio` (evita eco)
   - H.264 por hardware
@@ -83,7 +90,6 @@ site/           privacidade.html (pro GitHub Pages / Store)
 
 ## Próximos passos possíveis
 
-1. Confirmar com o amigo se a tela preta acabou. Se não acabou, pedir o 📊 da tela e o "Copiar diagnóstico" (Configurações → Rede).
-2. GitHub: o projeto já tem git com commits. Falta criar o repositório público `telinha`, trocar `SEU_USUARIO_GITHUB` (`homepage`, `repository`, `build.publish`) e dar push. Depois, ligar o Pages (Source: GitHub Actions) para ter um link fixo da versão web e da página de privacidade.
-3. Se quiserem o .exe com SAC ligado: Microsoft Store (ver acima).
-4. Ideias: PWA (manifest e service worker) quando estiver no GitHub Pages; chat curto; reações.
+1. Se quiserem o .exe com SAC ligado: Microsoft Store (ver acima). Dá para publicar como "oculto" (só quem tem o link acha).
+2. Se a tela preta voltar: pedir o 📊 da tela e o "Copiar diagnóstico" (Configurações → Rede).
+3. O usuário não quer, por ora: chat, reações, PWA.

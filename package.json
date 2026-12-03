@@ -73,7 +73,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "SEU_USUARIO_GITHUB",
+        "owner": "AtilioBiezus",
         "repo": "telinha",
         "releaseType": "release"
       }
@@ -91,9 +91,9 @@
       "showNameOnTiles": true
     }
   },
-  "homepage": "https://SEU_USUARIO_GITHUB.github.io/telinha",
+  "homepage": "https://atiliobiezus.github.io/telinha",
   "repository": {
     "type": "git",
-    "url": "https://github.com/SEU_USUARIO_GITHUB/telinha.git"
+    "url": "https://github.com/AtilioBiezus/telinha.git"
   }
 }
